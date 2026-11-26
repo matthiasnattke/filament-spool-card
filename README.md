@@ -46,7 +46,7 @@ This card is not in the default list, so it is added once as a custom repository
 
 ### 2. Manual installation
 
-1. Download `filament-spool-card.js` from the latest [release](https://github.com/matthiasnattke/filament-spool-card/releases/latest).
+1. Download [`filament-spool-card.js`](https://github.com/matthiasnattke/filament-spool-card/raw/main/filament-spool-card.js).
 2. Copy it to `<config>/www/`.
 3. **Settings > Dashboards** → ⋮ → **Resources** → add `/local/filament-spool-card.js` as *JavaScript module*.
 4. Reload the browser.
