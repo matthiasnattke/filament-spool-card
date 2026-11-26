@@ -1,5 +1,12 @@
 # Filament Spool Card
 
+<p align="center">
+  <a href="https://my.home-assistant.io/redirect/hacs_repository/?owner=matthiasnattke&repository=filament-spool-card&category=plugin"><img src="https://img.shields.io/badge/Home%20Assistant-Marketplace-41BDF5?style=for-the-badge&logo=homeassistant&logoColor=white" alt="Home Assistant Marketplace"></a>
+  <a href="https://github.com/matthiasnattke/filament-spool-card/releases/latest"><img src="https://img.shields.io/github/v/release/matthiasnattke/filament-spool-card?style=for-the-badge&label=Release" alt="Release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/matthiasnattke/filament-spool-card?style=for-the-badge" alt="License"></a>
+  <a href="https://buymeacoffee.com/couch"><img src="https://img.shields.io/badge/Buy%20me%20a-coffee-FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=black" alt="Buy me a coffee"></a>
+</p>
+
 Your [Spoolman](https://github.com/Donkie/Spoolman) filament stock as a Home Assistant card: every spool is drawn as a roll in its filament colour, and the roll gets thinner as it is used up. Tap a spool to change it, and the change goes straight to Spoolman.
 
 ![Preview](images/preview.png)
@@ -22,11 +29,27 @@ UI texts are available in **English and German** and follow the user's language.
 
 ## Installation
 
-**HACS (recommended):** open HACS, search for **Filament Spool Card**, install it and reload the browser.
+### 1. Home Assistant Marketplace (recommended)
 
-If it does not show up yet: HACS → ⋮ → *Custom repositories* → add this repository's URL with type *Dashboard* → install → reload the browser.
+This card is not in the default list, so it is added once as a custom repository.
 
-**Manual:** copy `filament-spool-card.js` to `config/www/` and add it as a dashboard resource (`/local/filament-spool-card.js`, type *JavaScript module*).
+1. Click the button below and confirm adding the repository.
+   Without the button: **Settings > Marketplace** → ⋮ → *Custom repositories* → `https://github.com/matthiasnattke/filament-spool-card`, type *Dashboard*.
+2. Open **Filament Spool Card**, click **Download** and confirm.
+3. Reload the browser (in the app: pull down to refresh).
+4. Edit a dashboard → **Add card** → search for **Filament Spool Card**. It starts with an example config.
+
+<a href="https://my.home-assistant.io/redirect/hacs_repository/?owner=matthiasnattke&repository=filament-spool-card&category=plugin"><img src="https://img.shields.io/badge/Open%20Marketplace%20repository%20on-My-41BDF5?style=for-the-badge&logo=homeassistant&logoColor=white" alt="Open this repository in the Home Assistant Marketplace"></a>
+
+> [!TIP]
+> Updates then appear under **Settings > Updates**, next to the Home Assistant updates.
+
+### 2. Manual installation
+
+1. Download `filament-spool-card.js` from the latest [release](https://github.com/matthiasnattke/filament-spool-card/releases/latest).
+2. Copy it to `<config>/www/`.
+3. **Settings > Dashboards** → ⋮ → **Resources** → add `/local/filament-spool-card.js` as *JavaScript module*.
+4. Reload the browser.
 
 ### Creating spools (optional)
 
@@ -89,6 +112,12 @@ hide_loaded: true
 Die Karte zeigt deinen Filamentbestand aus Spoolman als Rollen in der jeweiligen Farbe. Antippen öffnet die Bearbeitung: Verbrauch abziehen (Standard) oder Restmenge setzen, Druckkopf und Lagerort wählen, Preis der Spule eintragen. Alles wird direkt in Spoolman gespeichert. Komma und Punkt funktionieren beide.
 
 Mit `summary: true` zeigt die Karte zusätzlich, welche Spulen bald leer sind, und den Bestand nach Material mit Gesamtwert. Beide Blöcke lassen sich einzeln mit `show_low: false` bzw. `show_materials: false` ausblenden. Neue Spulen lassen sich anlegen, sobald der `rest_command` oben in der `configuration.yaml` steht. Die Oberfläche folgt der Spracheinstellung in Home Assistant.
+
+## ☕ Support this project
+
+I build these cards in my free time. If one of them makes your dashboard nicer, you are welcome to buy me a coffee – completely voluntary, and thank you!
+
+<a href="https://buymeacoffee.com/couch"><img src="https://img.shields.io/badge/Buy%20me%20a%20coffee-FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=black" alt="Buy me a coffee"></a>
 
 ## License
 
