@@ -3,7 +3,7 @@
    "New spool" creates spools (and, if needed, filaments and vendors) in Spoolman through a rest_command (see README).
    Needs the Spoolman integration (https://github.com/Disane87/spoolman-homeassistant).
    MIT License – see LICENSE */
-const FSC_VERSION = '1.0.3';
+const FSC_VERSION = '1.1.0';
 const FSC_DENSITY = { PLA: 1.24, PETG: 1.27, ABS: 1.04, ASA: 1.07, TPU: 1.21, PA: 1.14, PC: 1.2, PVA: 1.23, HIPS: 1.04 };
 const FSC_LANG = (h) => { const l = ((h && ((h.locale && h.locale.language) || h.language)) || 'en').slice(0, 2); return l === 'de' ? 'de' : 'en'; };
 const FSC_I18N = {
@@ -49,9 +49,34 @@ const FSC_I18N = {
   },
 };
 
+// Labels of the visual editor follow the language of the Home Assistant user.
+const FSC_UI = (o) => { const el = document.querySelector('home-assistant'); return o[FSC_LANG(el && el.hass)]; };
+const FSC_FORM = {
+  en: { title: 'Title', entities: 'Spools', entities_: 'Leave empty to show all spools', location: 'Only this location', printer_location: 'Location of the printer', storage_location: 'Storage location', storage_location_: 'Where a spool goes when it is taken off a tool head', hide_loaded: 'Hide loaded spools', toolheads: 'Tool heads', low: 'Running low below', summary: 'Show the summary', show_low: 'Summary: running low', show_materials: 'Summary: stock by material', editable: 'Editable', advanced: 'Advanced', currency: 'Currency', api_service: 'rest_command for new spools', wait_ms: 'Pause when changing a spool' },
+  de: { title: 'Titel', entities: 'Spulen', entities_: 'Leer lassen, um alle Spulen zu zeigen', location: 'Nur dieser Lagerort', printer_location: 'Lagerort des Druckers', storage_location: 'Lagerort für abgenommene Spulen', storage_location_: 'Dorthin kommt eine Spule, wenn sie vom Druckkopf genommen wird', hide_loaded: 'Geladene Spulen ausblenden', toolheads: 'Druckköpfe', low: 'Fast leer unter', summary: 'Übersicht anzeigen', show_low: 'Übersicht: fast leer', show_materials: 'Übersicht: Bestand je Material', editable: 'Bearbeiten erlauben', advanced: 'Erweitert', currency: 'Währung', api_service: 'rest_command für neue Spulen', wait_ms: 'Pause beim Spulenwechsel' },
+};
+const FSC_SPOOL = /^sensor\.spoolman_spool_\d+$/;
 class FilamentSpoolCard extends HTMLElement {
   setConfig(c) { this._c = c || {}; this._sig = null; this._edit = null; this._new = null; if (!this.shadowRoot) this.attachShadow({ mode: 'open' }); }
   static getStubConfig() { return {}; }
+  static getConfigForm() {
+    const T = FSC_UI(FSC_FORM);
+    return {
+      schema: [
+        { name: 'title', selector: { text: {} } },
+        { name: 'entities', selector: { entity: { multiple: true, filter: { domain: 'sensor', integration: 'spoolman' } } } },
+        { name: '', type: 'grid', schema: ['location', 'printer_location', 'storage_location'].map((name) => ({ name, selector: { text: {} } })) },
+        { name: '', type: 'grid', schema: [{ name: 'toolheads', selector: { number: { mode: 'box', min: 1, max: 32 } } }, { name: 'low', selector: { number: { mode: 'box', min: 0, max: 5000, unit_of_measurement: 'g' } } }] },
+        { name: 'hide_loaded', selector: { boolean: {} } },
+        { name: 'editable', default: true, selector: { boolean: {} } },
+        { name: 'summary', selector: { boolean: {} } },
+        { name: 'show_low', default: true, visible: { field: 'summary', operator: 'eq', value: true }, selector: { boolean: {} } },
+        { name: 'show_materials', default: true, visible: { field: 'summary', operator: 'eq', value: true }, selector: { boolean: {} } },
+        { name: 'advanced', type: 'expandable', flatten: true, title: T.advanced, schema: [{ name: 'currency', selector: { text: {} } }, { name: 'api_service', selector: { text: {} } }, { name: 'wait_ms', selector: { number: { mode: 'box', min: 0, max: 20000, unit_of_measurement: 'ms' } } }] },
+      ],
+      computeLabel: (s) => T[s.name], computeHelper: (s) => T[s.name + '_'],
+    };
+  }
   getCardSize() { return 4; }
   getGridOptions() { return { columns: 'full', rows: 'auto' }; }
 
@@ -380,5 +405,5 @@ button:disabled,input:disabled,select:disabled{opacity:.55;cursor:default}
 }
 if (!customElements.get('filament-spool-card')) customElements.define('filament-spool-card', FilamentSpoolCard);
 window.customCards = window.customCards || [];
-if (!window.customCards.some((c) => c.type === 'filament-spool-card')) window.customCards.push({ type: 'filament-spool-card', name: 'Filament Spool Card', description: 'Spoolman spools as filament rolls – edit weight, tool head and location, create new spools' });
+if (!window.customCards.some((c) => c.type === 'filament-spool-card')) window.customCards.push({ type: 'filament-spool-card', name: 'Filament Spool Card', description: 'Spoolman spools as filament rolls – edit weight, tool head and location, create new spools', getEntitySuggestion: (h, id) => { if (!FSC_SPOOL.test(id) || !h.states[id]) return null; const de = FSC_LANG(h) === 'de', type = 'custom:filament-spool-card'; return [{ label: de ? 'Alle Spulen' : 'All spools', config: { type } }, { label: de ? 'Nur diese Spule' : 'This spool', config: { type, entities: [id] } }]; } });
 console.info(`%c FILAMENT-SPOOL-CARD %c ${FSC_VERSION} `, 'color:#fff;background:#fa6831;font-weight:700', 'color:#fa6831;background:#fff');

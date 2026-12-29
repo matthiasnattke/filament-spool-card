@@ -68,6 +68,8 @@ Without it, everything except *New spool* works.
 
 ## Options
 
+All common options can be set in the **visual editor** (English and German). From Home Assistant 2026.6 on, the card is also **suggested** when you add a card *by entity* and pick a Spoolman spool.
+
 | Option | Default | Description |
 |---|---|---|
 | `title` | *Filament stock* | Card title |
