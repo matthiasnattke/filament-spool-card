@@ -115,6 +115,15 @@ Die Karte zeigt deinen Filamentbestand aus Spoolman als Rollen in der jeweiligen
 
 Mit `summary: true` zeigt die Karte zusätzlich, welche Spulen bald leer sind, und den Bestand nach Material mit Gesamtwert. Beide Blöcke lassen sich einzeln mit `show_low: false` bzw. `show_materials: false` ausblenden. Neue Spulen lassen sich anlegen, sobald der `rest_command` oben in der `configuration.yaml` steht. Die Oberfläche folgt der Spracheinstellung in Home Assistant.
 
+## Accessibility and languages
+
+- Everything that can be tapped also works with the keyboard (Tab, Enter, Space) and shows a visible focus.
+- Drawings and fields have names for screen readers.
+- Animations stop when the system asks for reduced motion.
+- Text contrast is checked in the light and dark default theme (WCAG AA).
+- Numbers follow your Home Assistant profile; set `currency` for prices.
+- Texts are available in English and German; other languages fall back to English. Translations are welcome as a pull request.
+
 ## ☕ Support this project
 
 I build these cards in my free time. If one of them makes your dashboard nicer, you are welcome to buy me a coffee – completely voluntary, and thank you!

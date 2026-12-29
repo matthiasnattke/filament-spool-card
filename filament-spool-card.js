@@ -56,8 +56,43 @@ const FSC_FORM = {
   de: { title: 'Titel', entities: 'Spulen', entities_: 'Leer lassen, um alle Spulen zu zeigen', location: 'Nur dieser Lagerort', printer_location: 'Lagerort des Druckers', storage_location: 'Lagerort für abgenommene Spulen', storage_location_: 'Dorthin kommt eine Spule, wenn sie vom Druckkopf genommen wird', hide_loaded: 'Geladene Spulen ausblenden', toolheads: 'Druckköpfe', low: 'Fast leer unter', summary: 'Übersicht anzeigen', show_low: 'Übersicht: fast leer', show_materials: 'Übersicht: Bestand je Material', editable: 'Bearbeiten erlauben', advanced: 'Erweitert', currency: 'Währung', api_service: 'rest_command für neue Spulen', wait_ms: 'Pause beim Spulenwechsel' },
 };
 const FSC_SPOOL = /^sensor\.spoolman_spool_\d+$/;
+// Numbers and times follow the user's Home Assistant profile (number format, 12/24 hours).
+let FSC_F = { n: 'en', t: {} }, FSC_L = null;
+const FSC_SYNC = (h) => {
+  const l = (h && h.locale) || null; if (!l || l === FSC_L) return; FSC_L = l;
+  const num = { comma_decimal: 'en-US', decimal_comma: 'de', space_comma: 'fr', quote_decimal: 'de-CH', system: undefined }, f = l.number_format in num ? num[l.number_format] : l.language || 'en';
+  let n = f; try { new Intl.NumberFormat(f); } catch (e) { n = 'en'; }
+  FSC_F = { n, t: l.time_format === '12' ? { hour: 'numeric', hour12: true } : l.time_format === '24' ? { hourCycle: 'h23' } : {} };
+};
+// Accessibility: keyboard operation, names for screen readers, visible focus, no motion when the system asks for it.
+const FSC_A11Y = (card, o) => {
+  const root = card.shadowRoot; if (!root || root._a11y) return; root._a11y = true;
+  try { const s = new CSSStyleSheet(); s.replaceSync('@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}:is(button,a,input,select,[tabindex]):focus-visible{outline:2px solid var(--primary-color,#03a9f4);outline-offset:-2px}'); root.adoptedStyleSheets = [...root.adoptedStyleSheets, s]; } catch (e) { /* old browser */ }
+  const all = (q) => (q ? [...root.querySelectorAll(q)] : []), set = (e, k, v) => { if (v && !e.hasAttribute(k)) e.setAttribute(k, v); }, txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
+  const foc = () => all('button,a[href],input,select,[tabindex="0"]');
+  // Name of a field or group: the label in front of it; for a switch the chosen side.
+  const before = (e) => { for (let n = e; n && n !== root; n = n.parentNode) for (let p = n.previousElementSibling; p; p = p.previousElementSibling) if (p.matches(o.label)) return txt(p.querySelector('.on') || p); return ''; };
+  const calm = window.matchMedia && matchMedia('(prefers-reduced-motion:reduce)').matches;
+  let last = null;
+  const run = () => {
+    all(o.keys).forEach((e) => { if (!e.matches('button,a')) { set(e, 'tabindex', '0'); set(e, 'role', 'button'); } });
+    all(o.toggles).forEach((e) => set(e, 'aria-pressed', String(e.classList.contains('on'))));
+    all(o.hide).forEach((e) => set(e, 'aria-hidden', 'true'));
+    all(o.alert).forEach((e) => set(e, 'role', 'alert'));
+    if (o.label) { all('input:not([type=checkbox]),select').forEach((e) => set(e, 'aria-label', before(e))); all(o.groups).forEach((e) => { set(e, 'role', 'group'); set(e, 'aria-label', before(e)); }); }
+    all('svg').forEach((e) => { const n = o.svg ? o.svg(e, txt, card) : ''; if (n) { set(e, 'role', 'img'); set(e, 'aria-label', n); } else if (!e.hasAttribute('role')) set(e, 'aria-hidden', 'true'); });
+    if (o.more) o.more(root, set, card);
+    if (calm) all('animate,animateTransform,animateMotion').forEach((e) => e.remove());
+    // The card is redrawn on updates: give the focus back to the same control.
+    if (last && !last.el.isConnected && !root.activeElement) { const n = foc()[last.i]; if (n && n.tagName === last.el.tagName) setTimeout(() => { if (n.isConnected && !root.activeElement) n.focus({ preventScroll: true }); }); else last = null; }
+  };
+  root.addEventListener('focusin', (e) => { last = { el: e.target, i: foc().indexOf(e.target) }; });
+  root.addEventListener('focusout', (e) => { const el = e.target; setTimeout(() => { if (last && last.el === el && el.isConnected) last = null; }); });
+  root.addEventListener('keydown', (e) => { const t = e.target; if ((e.key === 'Enter' || e.key === ' ') && !e.repeat && o.keys && t.matches(o.keys) && !t.matches('button,a')) { e.preventDefault(); t.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true })); } });
+  new MutationObserver(run).observe(root, { childList: true }); run();
+};
 class FilamentSpoolCard extends HTMLElement {
-  setConfig(c) { this._c = c || {}; this._sig = null; this._edit = null; this._new = null; if (!this.shadowRoot) this.attachShadow({ mode: 'open' }); }
+  setConfig(c) { this._c = c || {}; this._sig = null; this._edit = null; this._new = null; if (!this.shadowRoot) this.attachShadow({ mode: 'open' }); FSC_A11Y(this, { keys: '.sp', toggles: '.tb, .mb', label: '.lb, .sg', groups: '.th, .sg', alert: '.er', hide: '.sp .ro svg' }); }
   static getStubConfig() { return {}; }
   static getConfigForm() {
     const T = FSC_UI(FSC_FORM);
@@ -83,14 +118,14 @@ class FilamentSpoolCard extends HTMLElement {
   _t() { return FSC_I18N[FSC_LANG(this._hass)]; }
   _ids() { return this._c.entities || Object.keys(this._hass.states).filter((i) => /^sensor\.spoolman_spool_\d+$/.test(i)); }
   _num(v) { return parseFloat(String(v == null ? '' : v).replace(',', '.')); }
-  _money(v) { try { return v.toLocaleString(this._t().loc, { style: 'currency', currency: this._c.currency || 'EUR' }); } catch (x) { return (Math.round(v * 100) / 100).toLocaleString(this._t().loc) + ' ' + (this._c.currency || 'EUR'); } }
+  _money(v) { try { return v.toLocaleString(FSC_F.n, { style: 'currency', currency: this._c.currency || 'EUR' }); } catch (x) { return (Math.round(v * 100) / 100).toLocaleString(FSC_F.n) + ' ' + (this._c.currency || 'EUR'); } }
   _wait() { return new Promise((r) => setTimeout(r, this._c.wait_ms != null ? Number(this._c.wait_ms) : 1500)); }
   _svc() { return this._c.api_service || 'spoolman_api'; }
   _hasApi() { const s = this._hass.services || {}; return !!(s.rest_command && s.rest_command[this._svc()]); }
   _box() { return this._c.storage_location || ''; }
   _printer() { return this._c.printer_location || ''; }
 
-  set hass(h) {
+  set hass(h) { FSC_SYNC(h);
     this._hass = h;
     const ids = this._ids();
     const sig = FSC_LANG(h) + ids.map((i) => { const s = h.states[i]; return i + ':' + (s ? [s.state, s.attributes.location, s.attributes.extra_active_toolhead, s.attributes.archived].join('|') : ''); }).join(',');
@@ -255,10 +290,10 @@ class FilamentSpoolCard extends HTMLElement {
     const item = (p) => `<div class="sp${e && e.id === p.id ? ' se' : ''}" data-id="${esc(p.id)}"><div class="ro">${svg(p)}${loaded(p) ? `<span class="tl">T${esc(p.tool)}</span>` : ''}</div><div class="nm">${esc(p.name)}</div><div class="gr${p.rem <= low ? ' lo' : ''}">${Math.round(p.rem)} g · ${Math.round(p.f * 100)} %</div><div class="su">${esc(p.sub)}</div></div>`;
     const groups = [];
     spools.forEach((p) => { const k = p.loc || T.noLoc; let g = groups.find((x) => x.k === k); if (!g) { g = { k, l: [] }; groups.push(g); } g.l.push(p); });
-    const items = groups.map((g) => `${groups.length > 1 || c.hide_loaded ? `<div class="gh"><b>${esc(g.k)}</b><span>${esc(T.count(g.l.length, Math.round(g.l.reduce((a, p) => a + p.rem, 0)).toLocaleString(T.loc)))}</span></div>` : ''}<div class="gd">${g.l.map(item).join('')}</div>`).join('');
+    const items = groups.map((g) => `${groups.length > 1 || c.hide_loaded ? `<div class="gh"><b>${esc(g.k)}</b><span>${esc(T.count(g.l.length, Math.round(g.l.reduce((a, p) => a + p.rem, 0)).toLocaleString(FSC_F.n)))}</span></div>` : ''}<div class="gd">${g.l.map(item).join('')}</div>`).join('');
     let extra = '';
     if (c.summary) {
-      const kg = (g) => (g >= 1000 ? (g / 1000).toLocaleString(T.loc, { maximumFractionDigits: 1 }) + ' kg' : Math.round(g) + ' g');
+      const kg = (g) => (g >= 1000 ? (g / 1000).toLocaleString(FSC_F.n, { maximumFractionDigits: 1 }) + ' kg' : Math.round(g) + ' g');
       const lows = this._all.filter((p) => p.rem <= low).sort((a, b) => a.rem - b.rem);
       if (lows.length && c.show_low !== false) extra += `<div class="gh"><b>${T.low}</b><span>${esc(T.below(low))}</span></div>${lows.map((p) => `<div class="lw"><span class="dt" style="background:${p.col}"></span><span class="ln">${esc(p.name)} <small>${esc(p.sub)}</small></span><i class="lo">${Math.round(p.rem)} g${loaded(p) ? ' · T' + esc(p.tool) : ''}</i></div>`).join('')}`;
       const mats = {};
@@ -334,11 +369,11 @@ svg{display:block;width:100%;height:auto}
 .wi{fill:none;stroke:rgba(0,0,0,.14);stroke-width:.8}
 .co{fill:var(--card-background-color,#fff);stroke:var(--divider-color,#bbb);stroke-width:1.5}
 .ho{fill:var(--divider-color,#bbb)}
-.tl{position:absolute;top:-4px;right:-8px;background:var(--primary-color,#03a9f4);color:var(--text-primary-color,#fff);border-radius:9px;font-size:11px;font-weight:700;padding:2px 6px}
+.tl{position:absolute;top:-4px;right:-8px;background:var(--primary-color,#03a9f4);background:color-mix(in srgb,var(--primary-color,#03a9f4) 70%,#000);color:var(--text-primary-color,#fff);border-radius:9px;font-size:11px;font-weight:700;padding:2px 6px}
 .nm{font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.gr{font-size:13px}.gr.lo{color:var(--error-color,#db4437);font-weight:700}
+.gr{font-size:13px}.gr.lo{color:var(--error-color,#db4437);color:color-mix(in srgb,var(--error-color,#db4437) 50%,var(--primary-text-color,#212121));font-weight:700}
 .su{font-size:11px;color:var(--secondary-text-color,#777);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.su.wr{white-space:normal;font-size:13px;margin-top:6px}
-.lw{display:flex;align-items:center;gap:8px;padding:5px 4px;font-size:13px;min-height:40px}.ln{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ln small{color:var(--secondary-text-color,#777);font-size:11px}.lw i{font-style:normal;white-space:nowrap}.lo{color:var(--error-color,#db4437);font-weight:700}
+.lw{display:flex;align-items:center;gap:8px;padding:5px 4px;font-size:13px;min-height:40px}.ln{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ln small{color:var(--secondary-text-color,#777);font-size:11px}.lw i{font-style:normal;white-space:nowrap}.lo{color:var(--error-color,#db4437);color:color-mix(in srgb,var(--error-color,#db4437) 50%,var(--primary-text-color,#212121));font-weight:700}
 
 .mt{display:grid;grid-template-columns:minmax(48px,auto) 1fr auto;column-gap:10px;align-items:center;padding:5px 4px;font-size:13px}.mt small{grid-column:2 / 4;font-size:11px;color:var(--secondary-text-color,#777)}.mt span{font-variant-numeric:tabular-nums}
 .br{height:8px;border-radius:4px;background:var(--secondary-background-color,#eee);overflow:hidden}.br div{height:100%;border-radius:4px;background:var(--primary-color,#03a9f4)}
@@ -356,9 +391,9 @@ input{width:120px}input.tx{width:200px}input[type=color]{width:56px;padding:3px}
 .th,.sg{display:flex;flex-wrap:wrap;gap:6px}.sg{margin-bottom:6px}
 button{font:inherit;cursor:pointer;border-radius:8px;min-height:40px;padding:0 14px;border:1px solid var(--divider-color,#bbb);background:var(--card-background-color,#fff);color:var(--primary-text-color,#222)}
 button:disabled,input:disabled,select:disabled{opacity:.55;cursor:default}
-.tb.on,.mb.on,.pr{background:var(--primary-color,#03a9f4);border-color:var(--primary-color,#03a9f4);color:var(--text-primary-color,#fff);font-weight:700}
+.tb.on,.mb.on,.pr{background:var(--primary-color,#03a9f4);background:color-mix(in srgb,var(--primary-color,#03a9f4) 70%,#000);border-color:var(--primary-color,#03a9f4);color:var(--text-primary-color,#fff);font-weight:700}
 .hi{font-size:12px;margin-top:6px;color:var(--warning-color,#b26a00)}
-.er{font-size:13px;margin-top:10px;color:var(--error-color,#db4437)}
+.er{font-size:13px;margin-top:10px;color:var(--error-color,#db4437);color:color-mix(in srgb,var(--error-color,#db4437) 50%,var(--primary-text-color,#212121))}
 .ac{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.fx{flex:1}
 </style><ha-card><div class="hr"><div class="hd">${esc(c.title != null ? c.title : T.title)}</div>${c.editable === false ? '' : `<button id="add"${dis}>${T.add}</button>`}</div>${ed}${items || `<div class="em">${T.none}</div>`}${extra}</ha-card>`;
     const root = this.shadowRoot, q = (s) => root.querySelector(s), busy = () => !!((this._edit && this._edit.busy) || (this._new && this._new.busy));
@@ -371,12 +406,12 @@ button:disabled,input:disabled,select:disabled{opacity:.55;cursor:default}
       if (!wh) return;
       if (!isNew) {
         const u = D.use === '' ? 0 : this._num(D.use), pv = this._num(D.price), ppg = pv > 0 ? pv / ep.init : D.price.trim() === '' ? ep.ppg : null, ph = q('#ph');
-        wh.textContent = D.mode === 'rem' ? T.of(Math.round(ep.init)) : isNaN(u) ? '' : T.after((Math.round((D.rem0 - u) * 10) / 10).toLocaleString(T.loc)) + (ppg && u > 0 ? ' · ' + T.cost + ' ' + this._money(u * ppg) : '');
+        wh.textContent = D.mode === 'rem' ? T.of(Math.round(ep.init)) : isNaN(u) ? '' : T.after((Math.round((D.rem0 - u) * 10) / 10).toLocaleString(FSC_F.n)) + (ppg && u > 0 ? ' · ' + T.cost + ' ' + this._money(u * ppg) : '');
         if (ph) ph.textContent = ppg ? this._money(ppg * 1000) + ' ' + T.perKg + ' · ' + T.worth + ' ' + this._money(D.rem0 * ppg) + (pv > 0 ? '' : ' ' + T.fromFil) : T.noPrice;
         return;
       }
       const init = this._num(D.init), a = D.amt === '' ? null : this._num(D.amt);
-      wh.textContent = isNaN(init) || (a != null && isNaN(a)) ? '' : T.rest((Math.round((a == null ? init : D.mode === 'use' ? init - a : a) * 10) / 10).toLocaleString(T.loc));
+      wh.textContent = isNaN(init) || (a != null && isNaN(a)) ? '' : T.rest((Math.round((a == null ? init : D.mode === 'use' ? init - a : a) * 10) / 10).toLocaleString(FSC_F.n));
     };
     hint();
     root.querySelectorAll('[data-f]').forEach((el) => {
