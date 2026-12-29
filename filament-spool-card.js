@@ -5,7 +5,24 @@
    MIT License – see LICENSE */
 const FSC_VERSION = '1.1.0';
 const FSC_DENSITY = { PLA: 1.24, PETG: 1.27, ABS: 1.04, ASA: 1.07, TPU: 1.21, PA: 1.14, PC: 1.2, PVA: 1.23, HIPS: 1.04 };
-const FSC_LANG = (h) => { const l = ((h && ((h.locale && h.locale.language) || h.language)) || 'en').slice(0, 2); return l === 'de' ? 'de' : 'en'; };
+// English and German are built in. All other languages of Home Assistant are in filament-spool-card-lang.js (made from translations/*.json) and are loaded when needed.
+const FSC_ALIAS = { 'es-419': 'es', gsw: 'de', nn: 'nb', no: 'nb' };
+const FSC_CODES = ['af', 'ar', 'bg', 'bn', 'bs', 'ca', 'cs', 'cy', 'da', 'el', 'eo', 'es', 'et', 'eu', 'fa', 'fi', 'fr', 'fy', 'ga', 'gl', 'he', 'hi', 'hr', 'hu', 'hy', 'id', 'is', 'it', 'ja', 'ka', 'ko', 'lb', 'lt', 'lv', 'mk', 'ml', 'ms', 'nb', 'nl', 'pl', 'pt', 'pt-BR', 'ro', 'ru', 'sk', 'sl', 'sq', 'sr', 'sr-Latn', 'sv', 'ta', 'te', 'th', 'tr', 'uk', 'ur', 'vi', 'zh-Hans', 'zh-Hant'];
+const FSC_CARDS = new Set(), FSC_WAIT = {};
+const FSC_LOAD = (l) => {
+  if (FSC_WAIT[l]) return;
+  FSC_WAIT[l] = import(new URL('./filament-spool-card-lang.js?v=' + FSC_VERSION, import.meta.url)).then((m) => {
+    const x = m.load(l); if (!x) return;
+    FSC_FORM[l] = x.FSC_FORM; FSC_I18N[l] = x.FSC_I18N;
+    FSC_CARDS.forEach((ref) => { const c = ref.deref(); if (!c) { FSC_CARDS.delete(ref); return; } const h = c._hass || c._h; if (h) { c._sig = null; c.hass = h; } });
+  }).catch((e) => console.warn('filament-spool-card: language file not loaded, texts stay in English', e));
+};
+const FSC_LANG = (h) => {
+  const w = String((h && ((h.locale && h.locale.language) || h.language)) || 'en'), l = FSC_ALIAS[w] || (FSC_CODES.includes(w) ? w : w.split('-')[0]);
+  if (FSC_I18N[l]) return l;
+  if (FSC_CODES.includes(l)) FSC_LOAD(l);
+  return 'en';
+};
 const FSC_I18N = {
   en: {
     title: 'Filament stock', add: '＋ New spool', none: 'No spools found', weight: 'Weight', remaining: 'Remaining', subtract: 'Subtract usage', used: 'Used',
@@ -66,15 +83,24 @@ const FSC_SYNC = (h) => {
 };
 // Accessibility: keyboard operation, names for screen readers, visible focus, no motion when the system asks for it.
 const FSC_A11Y = (card, o) => {
+  if (!card._i18n) { card._i18n = true; FSC_CARDS.add(new WeakRef(card)); }
   const root = card.shadowRoot; if (!root || root._a11y) return; root._a11y = true;
-  try { const s = new CSSStyleSheet(); s.replaceSync('@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}:is(button,a,input,select,[tabindex]):focus-visible{outline:2px solid var(--primary-color,#03a9f4);outline-offset:-2px}'); root.adoptedStyleSheets = [...root.adoptedStyleSheets, s]; } catch (e) { /* old browser */ }
+  try { const s = new CSSStyleSheet(); s.replaceSync('@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}svg{direction:ltr}:is(button,a,input,select,[tabindex]):focus-visible{outline:2px solid var(--primary-color,#03a9f4);outline-offset:-2px}'); root.adoptedStyleSheets = [...root.adoptedStyleSheets, s]; } catch (e) { /* old browser */ }
   const all = (q) => (q ? [...root.querySelectorAll(q)] : []), set = (e, k, v) => { if (v && !e.hasAttribute(k)) e.setAttribute(k, v); }, txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
   const foc = () => all('button,a[href],input,select,[tabindex="0"]');
   // Name of a field or group: the label in front of it; for a switch the chosen side.
   const before = (e) => { for (let n = e; n && n !== root; n = n.parentNode) for (let p = n.previousElementSibling; p; p = p.previousElementSibling) if (p.matches(o.label)) return txt(p.querySelector('.on') || p); return ''; };
   const calm = window.matchMedia && matchMedia('(prefers-reduced-motion:reduce)').matches;
   let last = null;
+  // Right-to-left languages: a number and its unit stay together and in their order.
+  const ltr = () => {
+    if (getComputedStyle(card).direction !== 'rtl') return;
+    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), l = []; while (w.nextNode()) l.push(w.currentNode);
+    const unit = '(?:°[CF]?|%|mph|km\\/h|m\\/s|kn|Bft|mm|cm|in|hPa|mbar|inHg|mmHg|kPa|psi|kg|g|AM|PM|min|h|s)(?:\\/h)?(?![A-Za-z])(?:\\s?\\/\\s?3\\s?h)?', num = '\\d(?:[\\d.,:/–]*\\d)?'; const re = new RegExp(`(?<![\\w.,])(?:[-+−]?${num}\\s?${unit}|[-+−]${num})|°[CF]`, 'g');
+    l.forEach((n) => { if (/[\d°]/.test(n.data) && !n.data.includes('\u2066') && !n.parentNode.closest('style,svg,option')) n.data = n.data.replace(re, '\u2066$&\u2069'); });
+  };
   const run = () => {
+    ltr();
     all(o.keys).forEach((e) => { if (!e.matches('button,a')) { set(e, 'tabindex', '0'); set(e, 'role', 'button'); } });
     all(o.toggles).forEach((e) => set(e, 'aria-pressed', String(e.classList.contains('on'))));
     all(o.hide).forEach((e) => set(e, 'aria-hidden', 'true'));
@@ -89,7 +115,7 @@ const FSC_A11Y = (card, o) => {
   root.addEventListener('focusin', (e) => { last = { el: e.target, i: foc().indexOf(e.target) }; });
   root.addEventListener('focusout', (e) => { const el = e.target; setTimeout(() => { if (last && last.el === el && el.isConnected) last = null; }); });
   root.addEventListener('keydown', (e) => { const t = e.target; if ((e.key === 'Enter' || e.key === ' ') && !e.repeat && o.keys && t.matches(o.keys) && !t.matches('button,a')) { e.preventDefault(); t.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true })); } });
-  new MutationObserver(run).observe(root, { childList: true }); run();
+  new MutationObserver(run).observe(root, { childList: true });  new MutationObserver(ltr).observe(root, { childList: true, subtree: true }); run();
 };
 class FilamentSpoolCard extends HTMLElement {
   setConfig(c) { this._c = c || {}; this._sig = null; this._edit = null; this._new = null; if (!this.shadowRoot) this.attachShadow({ mode: 'open' }); FSC_A11Y(this, { keys: '.sp', toggles: '.tb, .mb', label: '.lb, .sg', groups: '.th, .sg', alert: '.er', hide: '.sp .ro svg' }); }
@@ -385,7 +411,7 @@ svg{display:block;width:100%;height:auto}
 .lb{font-size:12px;color:var(--secondary-text-color,#777);margin:12px 0 4px}
 .rw{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .g2{display:flex;gap:10px;flex-wrap:wrap}.g2>div{min-width:0}
-.nf{border-left:3px solid var(--primary-color,#03a9f4);padding-left:10px;margin-top:4px}
+.nf{border-inline-start:3px solid var(--primary-color,#03a9f4);padding-inline-start:10px;margin-top:4px}
 input,select{font:inherit;color:var(--primary-text-color,#222);background:var(--card-background-color,#fff);border:1px solid var(--divider-color,#bbb);border-radius:8px;padding:8px 10px;min-height:40px;box-sizing:border-box;max-width:100%}
 input{width:120px}input.tx{width:200px}input[type=color]{width:56px;padding:3px}select{min-width:160px}
 .th,.sg{display:flex;flex-wrap:wrap;gap:6px}.sg{margin-bottom:6px}
@@ -442,3 +468,4 @@ if (!customElements.get('filament-spool-card')) customElements.define('filament-
 window.customCards = window.customCards || [];
 if (!window.customCards.some((c) => c.type === 'filament-spool-card')) window.customCards.push({ type: 'filament-spool-card', name: 'Filament Spool Card', description: 'Spoolman spools as filament rolls – edit weight, tool head and location, create new spools', getEntitySuggestion: (h, id) => { if (!FSC_SPOOL.test(id) || !h.states[id]) return null; const de = FSC_LANG(h) === 'de', type = 'custom:filament-spool-card'; return [{ label: de ? 'Alle Spulen' : 'All spools', config: { type } }, { label: de ? 'Nur diese Spule' : 'This spool', config: { type, entities: [id] } }]; } });
 console.info(`%c FILAMENT-SPOOL-CARD %c ${FSC_VERSION} `, 'color:#fff;background:#fa6831;font-weight:700', 'color:#fa6831;background:#fff');
+{ const el = document.querySelector('home-assistant'); if (el && el.hass) FSC_LANG(el.hass); }

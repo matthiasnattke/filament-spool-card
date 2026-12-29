@@ -19,7 +19,7 @@ Your [Spoolman](https://github.com/Donkie/Spoolman) filament stock as a Home Ass
 - **Running low (optional):** spools below a threshold are listed with their remaining weight.
 - **Stock by material (optional):** totals per material, with value.
 
-UI texts are available in **English and German** and follow the user's language.
+Texts are available in **all languages of Home Assistant** and follow the user's language.
 
 ## Requirements
 
@@ -46,8 +46,8 @@ This card is not in the default list, so it is added once as a custom repository
 
 ### 2. Manual installation
 
-1. Download [`filament-spool-card.js`](https://github.com/matthiasnattke/filament-spool-card/raw/main/filament-spool-card.js).
-2. Copy it to `<config>/www/`.
+1. Download [`filament-spool-card.js`](https://github.com/matthiasnattke/filament-spool-card/raw/main/filament-spool-card.js) and, for languages other than English and German, [`filament-spool-card-lang.js`](https://github.com/matthiasnattke/filament-spool-card/raw/main/filament-spool-card-lang.js).
+2. Copy both to the same folder, `<config>/www/`. Only the first one is added as a resource.
 3. **Settings > Dashboards** → ⋮ → **Resources** → add `/local/filament-spool-card.js` as *JavaScript module*.
 4. Reload the browser.
 
@@ -68,7 +68,7 @@ Without it, everything except *New spool* works.
 
 ## Options
 
-All common options can be set in the **visual editor** (English and German). From Home Assistant 2026.6 on, the card is also **suggested** when you add a card *by entity* and pick a Spoolman spool.
+All common options can be set in the **visual editor**. From Home Assistant 2026.6 on, the card is also **suggested** when you add a card *by entity* and pick a Spoolman spool.
 
 | Option | Default | Description |
 |---|---|---|
@@ -122,7 +122,7 @@ Mit `summary: true` zeigt die Karte zusätzlich, welche Spulen bald leer sind, u
 - Animations stop when the system asks for reduced motion.
 - Text contrast is checked in the light and dark default theme (WCAG AA).
 - Numbers follow your Home Assistant profile; set `currency` for prices.
-- Texts are available in English and German; other languages fall back to English. Translations are welcome as a pull request.
+- Texts are available in all 65 languages and variants Home Assistant offers. English and German are maintained by the author; the others were translated by an AI (Claude) and still need a native speaker's eye. **Something sounds odd? [Improving a translation](TRANSLATING.md) takes two minutes and no programming.**
 
 ## ☕ Support this project
 
