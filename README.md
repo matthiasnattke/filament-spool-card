@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="https://raw.githubusercontent.com/matthiasnattke/filament-spool-card/main/images/icon.png" alt="" width="96" height="96">
+</p>
+
 # Filament Spool Card
 
 <p align="center">
