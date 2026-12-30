@@ -3,7 +3,7 @@
    "New spool" creates spools (and, if needed, filaments and vendors) in Spoolman through a rest_command (see README).
    Needs the Spoolman integration (https://github.com/Disane87/spoolman-homeassistant).
    MIT License – see LICENSE */
-const FSC_VERSION = '1.1.0';
+const FSC_VERSION = '1.2.0';
 const FSC_DENSITY = { PLA: 1.24, PETG: 1.27, ABS: 1.04, ASA: 1.07, TPU: 1.21, PA: 1.14, PC: 1.2, PVA: 1.23, HIPS: 1.04 };
 // English and German are built in. All other languages of Home Assistant are in filament-spool-card-lang.js (made from translations/*.json) and are loaded when needed.
 const FSC_ALIAS = { 'es-419': 'es', gsw: 'de', nn: 'nb', no: 'nb' };
@@ -466,6 +466,6 @@ button:disabled,input:disabled,select:disabled{opacity:.55;cursor:default}
 }
 if (!customElements.get('filament-spool-card')) customElements.define('filament-spool-card', FilamentSpoolCard);
 window.customCards = window.customCards || [];
-if (!window.customCards.some((c) => c.type === 'filament-spool-card')) window.customCards.push({ type: 'filament-spool-card', name: 'Filament Spool Card', description: 'Spoolman spools as filament rolls – edit weight, tool head and location, create new spools', getEntitySuggestion: (h, id) => { if (!FSC_SPOOL.test(id) || !h.states[id]) return null; const de = FSC_LANG(h) === 'de', type = 'custom:filament-spool-card'; return [{ label: de ? 'Alle Spulen' : 'All spools', config: { type } }, { label: de ? 'Nur diese Spule' : 'This spool', config: { type, entities: [id] } }]; } });
+if (!window.customCards.some((c) => c.type === 'filament-spool-card')) window.customCards.push({ type: 'filament-spool-card', name: 'Filament Spool Card', description: 'Spoolman spools as filament rolls – edit weight, tool head and location, create new spools', preview: true, documentationURL: 'https://github.com/matthiasnattke/filament-spool-card', getEntitySuggestion: (h, id) => { if (!FSC_SPOOL.test(id) || !h.states[id]) return null; const de = FSC_LANG(h) === 'de', type = 'custom:filament-spool-card'; return [{ label: de ? 'Alle Spulen' : 'All spools', config: { type } }, { label: de ? 'Nur diese Spule' : 'This spool', config: { type, entities: [id] } }]; } });
 console.info(`%c FILAMENT-SPOOL-CARD %c ${FSC_VERSION} `, 'color:#fff;background:#fa6831;font-weight:700', 'color:#fa6831;background:#fff');
 { const el = document.querySelector('home-assistant'); if (el && el.hass) FSC_LANG(el.hass); }
